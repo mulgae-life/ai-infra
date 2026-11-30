@@ -16,7 +16,7 @@ last-updated: 2026-11-24 (server-setup 통합, 온프레미스 요청서 반영)
 |------|------|
 | **이슈 트래커** | 별도 도구 없음 (git history + 본 SESSION.md "다음 작업" 표) |
 | **원격 레포** | `https://github.com/mulgae-life/ai-infra.git` (`origin/main`) |
-| **배포 채널** | `server-setup/start.sh push`·`llm-serving/start.sh push` (S3 전체 교체, S3 경로와 EC2 `~/aws`는 예전 이름) → 대상 서버에서 `./start.sh pull`. 온프레미스는 `PLATFORM=onprem`이라 `pull`이 git |
+| **배포 채널** | `server-setup/sync.sh push`·`llm-serving/sync.sh push` (S3 전체 교체, S3 경로와 EC2 `~/aws`는 예전 이름) → 대상 서버에서 `./sync.sh pull`. 온프레미스는 `PLATFORM=onprem`이라 `pull`이 git |
 
 ---
 
@@ -25,11 +25,12 @@ last-updated: 2026-11-24 (server-setup 통합, 온프레미스 요청서 반영)
 | 우선순위 | 작업 | 상태 |
 |---------|------|------|
 | P1 | **vLLM 0.31 버전업**: 계획서 `.archive/2026-10-19_vllm-upgrade/`(10-19 보관). 개발 서버 빌드·`test 5501` 통과(10-12). 개발계 통과를 운영계와 같게 본다(대표님 10-19). 잔존: S3 `.ruff_cache/`(다음 llm-serving push가 지움), 연쇄 4판 자동 판정 두 경로, 실패 주입 모의 | **완료** |
-| P1 | **온프레미스 H200 셋업**: 11-24 서버 구성 요청서(RHEL 9.8, H200 × 4, `/appdata`·`/model`·`/data`) 반영, `aws/`·`on-prem/`을 `server-setup/`으로 통합(`.env` `PLATFORM`). 잔존: GPU 구성(HGX/PCIe) 확인, 실서버 `setup-host.sh` 첫 실행, RHEL Docker의 `apparmor=unconfined` 무시 여부, pip 오프라인 실측 | 스크립트 ✅, 실서버 대기 |
+| P1 | **온프레미스 H200 셋업**: 11-24 서버 구성 요청서(RHEL 9.8, H200 × 4, `/appdata`·`/model`·`/data`) 반영, `aws/`·`on-prem/`을 `server-setup/`으로 통합(`.env` `PLATFORM`). 잔존: GPU 구성(HGX/PCIe) 확인, 실서버 `setup-onprem.sh` 첫 실행, RHEL Docker의 `apparmor=unconfined` 무시 여부, pip 오프라인 실측 | 스크립트 ✅, 실서버 대기 |
 | P1 | **운영계 반영 (`gemma-4` 별칭·정체성 프롬프트 + 31B 전환)**: 31B 본체 S3 반입 → `push` → 운영계 `pull` → 인스턴스·게이트웨이 **둘 다** 재기동(별칭·fingerprint 반영). MTP를 꺼서 drafter는 불필요. 10-12 개발 서버에서 `prd-gemma`(31B) 기동·`test 5501` 통과로 완료 처리(10-19). `/v1/models`의 `gemma-4` 별칭을 따로 본 기록은 없음 | **완료** |
 | P1 | **:5015 게이트웨이 프로파일**: 뒤는 Qwen3.8-27B-FP8 TP2·gmu 0.9·max_len 262144(10-19 65536에서 상향), overload 20/40. 장문 실측 완료(25.6만 토큰 비스트리밍 167초, 정답). 부하 초과 시 대기 300초 뒤 429(`queue_timeout`/`queue_full`, "서버가 바쁩니다")는 설계대로의 혼잡 거절로 정리(대표님 10-20, vLLM 오류 0건). 잔존: 채팅 서비스가 429 JSON을 화면에 띄우는지·클라이언트 타임아웃 > 300초인지 | **완료** |
 | P1 | **MTP 벤치**: 모든 Gemma·Qwen 인스턴스 MTP 끔(10-08·10-09). 다시 켜는 조건은 #46088 수정 확인. 잔존: acceptance/TPOT 사내 벤치(`agent-guide/docs/slm_research/topics/mtp.md` §5) | 벤치 잔존 |
 | P1 | **모델 간 속도 매트릭스**: `./start.sh speed [name\|all]`. 26B-A4B 6행 확보. 잔존: 31B·Qwen 풀 매트릭스로 3모델 비교 | 부분 완료 |
+| P1 | **스크립트 이름 변경 서버 전환**: push 직후 연구계·개발계·운영계에서 한 번만 옛 `./start.sh pull`(`~/aws`, `/workspace/llm-serving`) → llm-serving은 `chmod +x sync.sh`. 이후 `./sync.sh pull` | Todo |
 | P1 | `llm-serving/sglang/` 디렉토리 골격 (운영 가이드 + 런처 + 설정 + 테스트) | Todo |
 | P1 | **STT 한국어 실측**: Whisper-large-v3 1순위(+한국어 fine-tune 트랙) 채택. `test_stt.py`(WER/RTF/정성)로 실측 확정 | 의사결정 ✅, 실측 대기 |
 | P2 | **Jev 방식 후속**: 결과 `agent-guide/docs/slm_research/topics/jev-probe.md`(정확도는 같은 수준, 처리량이 초당 6~9건에서 막힘). ① TP1 A/B(서빙 설정 변경이라 대표님 결정) ② 업무 문항 600개를 Jev API로 풀기(외부 전송이라 대표님 확인) | 실측 ✅, 후속 결정 대기 |
@@ -51,6 +52,7 @@ last-updated: 2026-11-24 (server-setup 통합, 온프레미스 요청서 반영)
 
 | 날짜 | 한 일 |
 |------|------|
+| **11-30** | 스크립트 이름을 역할대로: `setup-ec2.sh`→`setup-aws.sh`, `setup-host.sh`→`setup-onprem.sh`, 배포용 `start.sh`→`sync.sh`(server-setup·llm-serving 루트). 08-10 llm-serving `sync.sh`→`start.sh` 통일을 되돌림(서비스 제어 `start.sh`와 혼동, 대표님) |
 | **11-24** | 온프레미스를 서버 구성 요청서(RHEL 9.8, H200 × 4, `/appdata`·`/model`·`/data`)에 맞춤 `71d8e88` · 연구 gemma 게이트웨이 5015 직접 `94c7fbf` · `aws/`·`on-prem/`을 `server-setup/`으로 통합, `.env` `PLATFORM`(aws\|onprem)으로 구분 `3f88e09` · `.env.*.example` 양식 3종 `68d61b6` · `.env.dev`를 `.env.research`(연구계)로 개명, 개발계·운영계는 `.env.prd` 공용 |
 | **10-26** | 문서 정합: PROJECT 트리(on-prem·aws 파일)와 :5015 구성(qwen 직접)을 실제에 맞춤 · 서빙 문서를 연구 :5015·개발/운영 :5501 기준으로 범용화해 :5016·:5502 서술을 걷어냄(대표님). 설정 파일은 그대로 둠 |
 | **10-23~24** | 로컬 cfd를 CUDA 13.4.3으로 전환(호스트 드라이버 R615 이상)하고 비밀번호는 빌드 비밀값, /tmp는 호스트 마운트로 바꿈 `83ffb31` · 재빌드 점검에서 numba-cuda 0.30.4가 NumPy 2.5의 `np.row_stack` 제거로 깨져 numpy<2.5 고정, Playwright 브라우저를 공용 경로로 `6fc7bad` · numba·numba-cuda·cupy 판 고정(홈의 torch cu132 등과 검증된 조합), 새 이미지에 기존 홈을 붙여 GPU 시험 통과 `928960f` |

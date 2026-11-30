@@ -17,7 +17,7 @@ last-updated: 2026-11-24 (server-setup 경로 반영)
 | 구분 | 내용 |
 |------|------|
 | **연구계 (현 위치)** | L40S × 4 호스트의 `hjjo` 컨테이너. `llm-serving/`의 `start.sh`로 띄운 서빙(2026-10-07 기준 qwen :7080 + 게이트웨이 :5015)은 이 컨테이너 안에서 돌아 `ps`로 보이고 `127.0.0.1`로 점검한다. 컨테이너 밖 프로세스(같은 날 GPU 2·3 점유분)는 `nvidia-smi` 메모리로만 보인다 |
-| **운영계 (별도 서버)** | 여기서 직접 조작 불가. 코드 반영 경로: `./start.sh push` (S3) → 운영계에서 `./start.sh pull` — **운영자가 직접 수행** |
+| **운영계 (별도 서버)** | 여기서 직접 조작 불가. 코드 반영 경로: `./sync.sh push` (S3) → 운영계에서 `./sync.sh pull` — **운영자가 직접 수행** |
 
 - **운영계 실기동/재기동을 이 환경에서 시도 금지** — 여기서 띄우면 연구계에 잘못 뜹니다. 설정·코드·절차 준비까지만 하고, 실행 단계는 절차로 전달하세요.
 
@@ -43,7 +43,7 @@ last-updated: 2026-11-24 (server-setup 경로 반영)
 | **cfd** | `my-docker-server/`의 GPU 연산 컨테이너 서비스명 (CUDA 13.4 + CuPy/Numba) |
 | **dev-fullstack** | `my-docker-server/`의 풀스택 개발 컨테이너 이름 (서비스명은 `dev`) |
 | **VOLUME_DEVICE** | `server-setup/.env`에서 지정하는 추가 EBS 디바이스 경로 (예: `/dev/nvme1n1`) |
-| **Phase 1 / Phase 2** | `server-setup/setup-ec2.sh`의 재부팅 전(드라이버/EBS/Docker) ↔ 재부팅 후(NVIDIA Container Toolkit/Fabric Manager/GPU 검증) 단계 |
+| **Phase 1 / Phase 2** | `server-setup/setup-aws.sh`의 재부팅 전(드라이버/EBS/Docker) ↔ 재부팅 후(NVIDIA Container Toolkit/Fabric Manager/GPU 검증) 단계 |
 | **user.sh** | `server-setup/`의 다중 사용자 컨테이너 관리 스크립트 (포트 5010~5499 자동 할당) |
 | **vLLM Gateway** | `llm-serving/vllm/vllm_gateway.py`. OpenAI 호환 + 모델 라우팅 (다중 vLLM 서버 라우팅) |
 | **SLM** | Small Language Model. `agent-guide/docs/slm_research/`에 비교 자료 (Gemma, Qwen) |
@@ -76,10 +76,10 @@ last-updated: 2026-11-24 (server-setup 경로 반영)
 |------|------|
 | 로컬 dev 컨테이너 기동 | `cd my-docker-server && docker compose up -d --build dev` |
 | 로컬 GPU 컨테이너 기동 | `cd my-docker-server && docker compose up -d --build` |
-| AWS 코드 배포 (S3) | `cd server-setup && ./start.sh push` — 전체 교체(프리픽스를 비우고 재업로드) |
-| EC2에서 코드 동기화 | `cd ~/aws && ./start.sh pull` |
-| 서빙 코드 배포 (S3) | `cd llm-serving && ./start.sh push` / 운영계에서 `./start.sh pull` |
-| EC2 호스트 셋업 | `cd ~/aws && sudo ./setup-ec2.sh` |
+| AWS 코드 배포 (S3) | `cd server-setup && ./sync.sh push` — 전체 교체(프리픽스를 비우고 재업로드) |
+| EC2에서 코드 동기화 | `cd ~/aws && ./sync.sh pull` |
+| 서빙 코드 배포 (S3) | `cd llm-serving && ./sync.sh push` / 운영계에서 `./sync.sh pull` |
+| EC2 호스트 셋업 | `cd ~/aws && sudo ./setup-aws.sh` |
 | vLLM 서버 기동 | `cd llm-serving/vllm && ./start.sh up <인스턴스명>` — `./start.sh`만 치면 도움말, `up`만 치면 전체 기동 확인([y/N]), `up all`은 확인 없이 `instances/` 전체(연구·운영 6개)라 GPU가 겹친다 → 이름 명시 기동 |
 | 모델 최신 동기화 (증분) | `cd llm-serving/vllm && ./start.sh download <인스턴스명>` — 폐쇄망은 네트워크 개방 시점에 |
 

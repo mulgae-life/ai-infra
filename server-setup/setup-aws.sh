@@ -6,8 +6,8 @@ set -euo pipefail
 # 대상: Amazon Linux 2023 + NVIDIA GPU (L40S, H200 등)
 #
 # 사용법:
-#   chmod +x setup-ec2.sh
-#   sudo ./setup-ec2.sh
+#   chmod +x setup-aws.sh
+#   sudo ./setup-aws.sh
 #
 # Phase 1: 시스템 + Docker + NVIDIA 드라이버 → 자동 reboot
 # Phase 2: Container Toolkit + Compose + Fabric Manager → 완료
@@ -45,7 +45,7 @@ error_exit() {
 
 check_root() {
     if [ "$(id -u)" -ne 0 ]; then
-        error_exit "root 권한이 필요합니다. sudo ./setup-ec2.sh 으로 실행하세요."
+        error_exit "root 권한이 필요합니다. sudo ./setup-aws.sh 으로 실행하세요."
     fi
 }
 
@@ -238,7 +238,7 @@ JAIL
     log "[4/9] 작업/데이터 디렉토리 설정"
     # /volume 자체는 root:root + 0775로 통일
     # - 컨테이너는 /volume을 직접 마운트하지 않음 (/workspace, /data, /models, /home로만 접근)
-    # - setup-ec2.sh, user.sh는 sudo 전제 → root 소유여도 mkdir 가능
+    # - setup-aws.sh, user.sh는 sudo 전제 → root 소유여도 mkdir 가능
     # - USERNAME 값에 의존하지 않으므로 운영(root) ↔ 개발(user) 모드 전환 시 일관성 유지
     chown root:root "$VOLUME_PATH"
     chmod 0775 "$VOLUME_PATH"

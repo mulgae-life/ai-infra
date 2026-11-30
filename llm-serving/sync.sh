@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # llm-serving/ 서빙 코드 S3 동기화 (로컬 ↔ S3)
-# 사용법: ./start.sh {push|pull} [추가 aws s3 sync 옵션...]
+# 사용법: ./sync.sh {push|pull} [추가 aws s3 sync 옵션...]
 #
 # 이 파일은 llm-serving 루트의 '코드 배포' 진입점이고, 하위 vllm/·stt/·pii/의 start.sh는
-# '서비스 제어' 진입점이다. 이름은 같지만 역할이 다르니 혼동 주의:
-#   배포:      llm-serving/start.sh push|pull
+# '서비스 제어' 진입점이다:
+#   배포:      llm-serving/sync.sh push|pull
 #   서비스:    llm-serving/{vllm,stt,pii}/start.sh up|down|status|...
 #              QA 명령은 클러스터마다 다르다 — vllm은 test·speed·traffic,
 #              stt는 test만, pii는 up|down|status만 받는다.
@@ -91,7 +91,7 @@ cmd_push() {
         exit 1
     fi
     echo "[push] 업로드 완료"
-    echo "[push] 운영계 적용: ./start.sh pull 후 cd {vllm,stt} && ./start.sh restart <name>"
+    echo "[push] 운영계 적용: ./sync.sh pull 후 cd {vllm,stt} && ./start.sh restart <name>"
 }
 
 # S3 → 로컬 다운로드 (운영계 컨테이너에서 코드 받기)
@@ -106,7 +106,7 @@ cmd_push() {
 cmd_pull() {
     # 온프레미스는 S3를 쓰지 않는다 — 같은 ai-infra 아래 server-setup/.env의 PLATFORM으로 판별
     if grep -qsE '^PLATFORM=["'"'"']?onprem' "$SCRIPT_DIR/../server-setup/.env"; then
-        echo "[pull] 온프레미스는 S3 pull을 쓰지 않습니다. 저장소 전체를 server-setup/start.sh pull(git)로 갱신하세요 (SETUP_GUIDE_ONPREM.md §7-1)"
+        echo "[pull] 온프레미스는 S3 pull을 쓰지 않습니다. 저장소 전체를 server-setup/sync.sh pull(git)로 갱신하세요 (SETUP_GUIDE_ONPREM.md §7-1)"
         exit 1
     fi
     require_aws pull
@@ -116,8 +116,8 @@ cmd_pull() {
         echo "[pull] S3 다운로드 실패 — 경로/권한(IAM Role) 확인 후 재시도"
         exit 1
     fi
-    # 루트(배포)와 하위 클러스터(서비스 제어) 양쪽의 start.sh에 실행 권한을 준다.
-    chmod +x "$SCRIPT_DIR"/start.sh "$SCRIPT_DIR"/*/start.sh 2>/dev/null || true
+    # 루트 sync.sh(배포)와 하위 클러스터 start.sh(서비스 제어)에 실행 권한을 준다.
+    chmod +x "$SCRIPT_DIR"/sync.sh "$SCRIPT_DIR"/*/start.sh 2>/dev/null || true
     echo "[pull] 다운로드 완료"
     echo "[pull] 다음 단계: cd {vllm,stt} && ./start.sh restart <name>"
 }
@@ -132,7 +132,7 @@ case "${1:-}" in
         echo "  pull   S3 → 로컬 받기 (S3에 없는 로컬 파일 삭제, 운영계 컨테이너)"
         echo ""
         echo "추가 옵션 예시:"
-        echo "  ./start.sh push --dryrun       업로드 미리보기 (삭제 단계도 미리보기로 동작)"
+        echo "  ./sync.sh push --dryrun      업로드 미리보기 (삭제 단계도 미리보기로 동작)"
         echo ""
         echo "※ 서비스 기동/중지는 이 스크립트가 아니라 하위 클러스터에서:"
         echo "     cd vllm && ./start.sh up|down|status|test"

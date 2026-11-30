@@ -320,7 +320,7 @@ bash start.sh down 5015                  # 특정 프록시만 (NER 유지)
 bash start.sh down all                   # 프록시 전부 + NER
 ```
 
-> - **PII 감사로그 salt**: `pii/start.sh`가 `configs/audit.salt`(없으면 자동 생성, 권한 600)에서 읽어 `PII_AUDIT_SALT`로 주입한다. salt는 환경별 시크릿이라 git/S3 동기화에서 제외된다(`.gitignore`, 루트 `start.sh`).
+> - **PII 감사로그 salt**: `pii/start.sh`가 `configs/audit.salt`(없으면 자동 생성, 권한 600)에서 읽어 `PII_AUDIT_SALT`로 주입한다. salt는 환경별 시크릿이라 git/S3 동기화에서 제외된다(`.gitignore`, 루트 `sync.sh`).
 > - **검사 정책**: 주민·카드 = 차단(422), 이름·주소·전화·조직·계좌·사업자·이메일 = 마스킹. 설정은 `pii/configs/proxy.yaml`(5015)·`proxy.5501.yaml`(5501).
 > - **정확성 회귀 평가**: `cd pii && python tests/eval_pii.py` (한국어 합성 케이스셋, 타입별 precision/recall + 과탐).
 

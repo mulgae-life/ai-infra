@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # server-setup/ 코드 동기화 + 폐쇄망 준비 점검
-# 사용법: ./start.sh {push|pull|check} [추가 aws s3 sync 옵션...]
+# 사용법: ./sync.sh {push|pull|check} [추가 aws s3 sync 옵션...]
 #
 # .env의 PLATFORM으로 서버 종류를 가른다 (비우면 aws — 기존 AWS 서버 .env에는 이 키가 없다)
 #   - aws   : push(개발 머신 → S3) / pull(S3 → EC2 호스트)
@@ -92,7 +92,7 @@ cmd_push() {
         exit 1
     fi
     echo "[push] 업로드 완료 (.env.research·.env.prd 포함, .env 런타임본은 제외)"
-    echo "[push] 운영계 적용: ./start.sh pull 후 docker compose build && ./user.sh rebuild <name>"
+    echo "[push] 운영계 적용: ./sync.sh pull 후 docker compose build && ./user.sh rebuild <name>"
 }
 
 # S3 → 로컬 다운로드 (EC2 호스트에서 코드 받기)
@@ -189,7 +189,7 @@ cmd_check() {
         if [ "${locked:-0}" -gt 0 ]; then
             ok "dnf versionlock nvidia-* ${locked}건 (dnf update로 브랜치가 바뀌지 않음)"
         else
-            warn "dnf versionlock에 nvidia 항목 없음 — dnf update 시 드라이버가 610 등으로 올라갈 수 있음 (setup-host.sh 재실행)"
+            warn "dnf versionlock에 nvidia 항목 없음 — dnf update 시 드라이버가 610 등으로 올라갈 수 있음 (setup-onprem.sh 재실행)"
         fi
     fi
     if ls /dev/nvidia-nvswitch* &>/dev/null; then
@@ -270,7 +270,7 @@ case "${1:-}" in
         echo "  check  폐쇄망 준비 점검 — 드라이버 잠금·이미지·pip 오프라인 설정 (온프레미스)"
         echo ""
         echo "추가 옵션 예시:"
-        echo "  ./start.sh push --dryrun       업로드 미리보기 (삭제 단계도 미리보기로 동작)"
+        echo "  ./sync.sh push --dryrun       업로드 미리보기 (삭제 단계도 미리보기로 동작)"
         exit 1
         ;;
 esac

@@ -5,7 +5,7 @@ set -euo pipefail
 # 온프레미스 GPU 서버 초기 세팅 스크립트
 # 대상: RHEL 9 또는 10 + NVIDIA H200 (HGX 또는 PCIe)
 #
-# 같은 폴더의 setup-ec2.sh(Amazon Linux 2023)를 RHEL 기준으로 옮긴 것이다. 두 스크립트의
+# 같은 폴더의 setup-aws.sh(Amazon Linux 2023)를 RHEL 기준으로 옮긴 것이다. 두 스크립트의
 # Phase 구조·디렉토리 정책·안전 가드는 같고, 다음만 다르다:
 #   - 저장소: NVIDIA rhel9/rhel10 repo + Docker CE 공식 repo (AL2023 dnf docker 아님)
 #   - 드라이버 버전 고정: .env NVIDIA_DRIVER_VERSION + dnf versionlock
@@ -17,8 +17,8 @@ set -euo pipefail
 #   - RHEL 고유: 구독 확인, firewalld 포트 개방, SELinux 라벨
 #
 # 사용법:
-#   chmod +x setup-host.sh
-#   sudo ./setup-host.sh
+#   chmod +x setup-onprem.sh
+#   sudo ./setup-onprem.sh
 #
 # Phase 1: 시스템 + Docker + NVIDIA 드라이버 → 자동 reboot
 # Phase 2: Container Toolkit + Fabric Manager + 이미지 pull → 완료
@@ -77,7 +77,7 @@ error_exit() {
 
 check_root() {
     if [ "$(id -u)" -ne 0 ]; then
-        error_exit "root 권한이 필요합니다. sudo ./setup-host.sh 으로 실행하세요."
+        error_exit "root 권한이 필요합니다. sudo ./setup-onprem.sh 으로 실행하세요."
     fi
 }
 
@@ -215,7 +215,7 @@ place_working_copy() {
         return
     fi
     if [ -d "$target/.git" ]; then
-        log "  ${target}에 기존 작업 사본 존재. 건너뜀 (갱신은 그 안에서 server-setup/start.sh pull)."
+        log "  ${target}에 기존 작업 사본 존재. 건너뜀 (갱신은 그 안에서 server-setup/sync.sh pull)."
         return
     fi
 
@@ -360,7 +360,7 @@ JAIL
     log "[4/10] 작업/데이터 디렉토리 설정"
     # /volume 자체는 root:root + 0775로 통일
     # - 컨테이너는 /volume을 직접 마운트하지 않음 (/workspace, /data, /models, /home로만 접근)
-    # - setup-host.sh, user.sh는 sudo 전제 → root 소유여도 mkdir 가능
+    # - setup-onprem.sh, user.sh는 sudo 전제 → root 소유여도 mkdir 가능
     # - USERNAME 값에 의존하지 않으므로 운영(root) ↔ 개발(user) 모드 전환 시 일관성 유지
     chown root:root "$VOLUME_PATH"
     chmod 0775 "$VOLUME_PATH"
@@ -475,7 +475,7 @@ JAIL
         log "  Docker 설치 완료: $(docker --version)"
     fi
     # 사용자를 docker 그룹에 추가. USERNAME=root(운영)이면 sudo로 실행한 호스트 계정을 넣어
-    # 가이드의 docker compose·start.sh check를 sudo 없이 쓰게 한다 (재부팅 후 적용)
+    # 가이드의 docker compose·sync.sh check를 sudo 없이 쓰게 한다 (재부팅 후 적용)
     local u
     for u in "$USERNAME" "${SUDO_USER:-}"; do
         if [ -n "$u" ] && [ "$u" != "root" ] && id "$u" &>/dev/null; then
@@ -647,7 +647,7 @@ phase2() {
     # --- 폐쇄망 대비: 베이스 이미지 미리 pull ---
     # 세팅 후 네트워크가 끊길 수 있다. docker compose build가 FROM에서 당기는 vLLM 이미지와
     # GPU 테스트 이미지는 지금 받아 둔다. 모델 가중치와 pip 휠은 컨테이너 안에서 받는다
-    # (SETUP_GUIDE_ONPREM.md §3-3). pip 휠은 start.sh check 가 점검한다.
+    # (SETUP_GUIDE_ONPREM.md §3-3). pip 휠은 sync.sh check 가 점검한다.
     log "[4/5] 베이스 이미지 pull (폐쇄망 대비)"
     if [ -n "$VLLM_IMAGE" ]; then
         if docker image inspect "$VLLM_IMAGE" &>/dev/null; then
@@ -698,7 +698,7 @@ phase2() {
     log "  다음 단계:"
     log "    cd $(realpath "$work_dir")"
     log "    docker compose build && docker compose up -d"
-    log "    네트워크 끊기 전: ./start.sh check"
+    log "    네트워크 끊기 전: ./sync.sh check"
     log ""
     log "  로그: $LOG_FILE"
     log "============================================"

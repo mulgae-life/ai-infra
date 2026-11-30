@@ -2,8 +2,8 @@
 
 사내 H200 서버에 vLLM 기반 LLM 환경을 띄우는 가이드. AWS EC2와 같은 `server-setup/` 폴더를 씁니다.
 
-- 호스트 셋업만 서버 종류별로 다릅니다: AWS는 `setup-ec2.sh`, 온프레미스는 `setup-host.sh`
-- 컨테이너 계층(`docker-compose.yml`, `user.sh`, `Dockerfile.llm` 등)은 공용이고 사용법은 [`SETUP_GUIDE.md`](SETUP_GUIDE.md) §3입니다. `start.sh`도 공용이지만 온프레미스의 `pull`·`check`는 이 문서 §3-3, §7-1을 봅니다
+- 호스트 셋업만 서버 종류별로 다릅니다: AWS는 `setup-aws.sh`, 온프레미스는 `setup-onprem.sh`
+- 컨테이너 계층(`docker-compose.yml`, `user.sh`, `Dockerfile.llm` 등)은 공용이고 사용법은 [`SETUP_GUIDE.md`](SETUP_GUIDE.md) §3입니다. `sync.sh`도 공용이지만 온프레미스의 `pull`·`check`는 이 문서 §3-3, §7-1을 봅니다
 - 어느 서버인지는 `.env`의 `PLATFORM`(`aws` | `onprem`)으로 구분합니다. 온프레미스 원본은 `.env.onprem`
 
 AWS와 다른 점입니다.
@@ -11,11 +11,11 @@ AWS와 다른 점입니다.
 | 항목 | AWS | 온프레미스 |
 |------|------|------|
 | 호스트 OS | Amazon Linux 2023 | RHEL 9.8 (스크립트는 RHEL 10도 지원) |
-| 호스트 셋업 | `setup-ec2.sh` | `setup-host.sh` |
+| 호스트 셋업 | `setup-aws.sh` | `setup-onprem.sh` |
 | `.env` 원본 | `.env.research`, `.env.prd` (`PLATFORM=aws`) | `.env.onprem` (`PLATFORM=onprem`) |
-| 코드 전달 | S3 sync (`start.sh push/pull`) | git clone/pull(`start.sh pull`) + `.env`는 scp |
+| 코드 전달 | S3 sync (`sync.sh push/pull`) | git clone/pull(`sync.sh pull`) + `.env`는 scp |
 | 디스크 | `/volume` 하나 | 설치팀이 만든 `/appdata`, `/data`, `/model`을 나눠 씀 (§4) |
-| 네트워크 | 상시 | **세팅 시점만 개방, 이후 끊길 수 있음** → 끊기 전 `start.sh check` |
+| 네트워크 | 상시 | **세팅 시점만 개방, 이후 끊길 수 있음** → 끊기 전 `sync.sh check` |
 | 호스트 접속 | SSM | 호스트 SSH (`SSH_PORT`) |
 
 ---
@@ -42,7 +42,7 @@ AWS와 다른 점입니다.
 | `/model` | `/data`와 같은 파일시스템 공유 | 모델 (`MODELS_PATH`) |
 | `/var/lib/docker` | 400GB | Docker 이미지·컨테이너 |
 
-설치팀이 드라이버·Docker·Toolkit을 먼저 깔아 두면 `setup-host.sh`는 이미 설치된 항목을 감지해 건너뜁니다. 단, 드라이버 버전이 `.env`의 고정값과 다르면 교체하지 않고 경고만 냅니다(§8).
+설치팀이 드라이버·Docker·Toolkit을 먼저 깔아 두면 `setup-onprem.sh`는 이미 설치된 항목을 감지해 건너뜁니다. 단, 드라이버 버전이 `.env`의 고정값과 다르면 교체하지 않고 경고만 냅니다(§8).
 
 세팅 기간에는 GitHub·PyPI·HuggingFace·NVIDIA/Docker 저장소·EPEL이 열려 있어야 합니다. 이미지·모델·휠을 이때 다 받습니다.
 
@@ -79,13 +79,13 @@ vim /workspace/ai-infra/server-setup/.env.onprem
 git clone https://github.com/mulgae-life/ai-infra.git ~/ai-infra
 cd ~/ai-infra/server-setup
 
-# (2) 개발 머신에서 .env 전달 → server-setup/.env 로 (setup-host.sh·compose·user.sh 가 모두 이 파일을 읽는다)
+# (2) 개발 머신에서 .env 전달 → server-setup/.env 로 (setup-onprem.sh·compose·user.sh 가 모두 이 파일을 읽는다)
 #     개발 머신에서: scp /workspace/ai-infra/server-setup/.env.onprem <server>:~/ai-infra/server-setup/.env
 vim .env                             # VOLUME_PATH·MODELS_PATH·DATA_PATH, SSH_PORT 등 서버 고유값 최종 확인
 
 # (3) 호스트 셋업 (Phase 1 → 자동 reboot → Phase 2 자동 실행)
-chmod +x setup-host.sh
-sudo ./setup-host.sh
+chmod +x setup-onprem.sh
+sudo ./setup-onprem.sh
 tail -f /var/log/onprem-setup.log    # 진행 확인 (다른 터미널)
 
 # (4) 완료 후 작업 사본으로 이동 — Phase 1이 ${VOLUME_PATH}/workspace/root/ai-infra 에 clone하고 .env를 옮겨 둔다.
@@ -109,7 +109,7 @@ docker compose logs -f llm
 - 마지막으로 점검합니다. 전부 ✅여야 끊어도 됩니다.
 
 ```bash
-cd /appdata/workspace/root/ai-infra/server-setup && ./start.sh check
+cd /appdata/workspace/root/ai-infra/server-setup && ./sync.sh check
 ```
 
 ---
@@ -120,7 +120,7 @@ cd /appdata/workspace/root/ai-infra/server-setup && ./start.sh check
 
 | 키 | 설명 | 값 |
 |----|------|------|
-| `PLATFORM` | 서버 종류. `start.sh pull`이 git으로 동작하고, `setup-ec2.sh`는 실행을 거부한다 | `onprem` |
+| `PLATFORM` | 서버 종류. `sync.sh pull`이 git으로 동작하고, `setup-aws.sh`는 실행을 거부한다 | `onprem` |
 | `NVIDIA_DRIVER_VERSION` | 설치·고정할 드라이버. 설치 후 `dnf versionlock`. RHEL 9는 이 값의 브랜치로 `nvidia-driver:<브랜치>-open` 스트림을 켠다 | `580.196.07` |
 | `NVIDIA_CONTAINER_TOOLKIT_VERSION` | Toolkit 4개 패키지 공통 버전 (`-1`은 rpm 릴리스 번호) | `1.20.1-1` |
 | `DOCKER_VERSION` | Docker CE 버전 고정. 값이 있으면 설치 후 `dnf versionlock`. 비우면 저장소 최신 | `29.9.3` |
@@ -132,7 +132,7 @@ cd /appdata/workspace/root/ai-infra/server-setup && ./start.sh check
 
 ---
 
-## 5. `setup-host.sh`가 하는 일
+## 5. `setup-onprem.sh`가 하는 일
 
 ### Phase 1 (재부팅 전) — 10단계
 
@@ -166,13 +166,13 @@ cd /appdata/workspace/root/ai-infra/server-setup && ./start.sh check
 
 - **RHEL 9**: 저장소가 브랜치를 **모듈 스트림**으로 나눕니다. 기본 스트림(`open-dkms`)은 최신 브랜치를 따라가므로, 스크립트가 `dnf module enable nvidia-driver:580-open`으로 580 브랜치를 켠 뒤 설치합니다. 스트림은 브랜치만 막고 같은 브랜치 안의 새 버전(580.x)으로는 올라가므로 버전도 잠급니다.
 - **RHEL 10**: 스트림이 없고 580·595·610이 한 저장소에 나란히 있어, 잠그지 않으면 `dnf update`가 가장 높은 브랜치로 올려버립니다.
-- 두 경우 모두 설치 직후 `dnf versionlock add 'nvidia-*' 'kmod-nvidia-*' 'libnvidia-*' 'libnvsdm*'`를 걸고, `start.sh check`가 잠금 여부를 확인합니다.
+- 두 경우 모두 설치 직후 `dnf versionlock add 'nvidia-*' 'kmod-nvidia-*' 'libnvidia-*' 'libnvsdm*'`를 걸고, `sync.sh check`가 잠금 여부를 확인합니다.
 
 의도적으로 올릴 때는 `dnf versionlock delete 'nvidia-*'` 후 `.env NVIDIA_DRIVER_VERSION`을 바꾸고 재설치합니다. RHEL 9에서 브랜치를 바꾸면 `dnf module switch-to nvidia-driver:<새 브랜치>-open`도 필요합니다.
 
 ### 5-2. Fabric Manager 판단 기준
 
-AWS용 `setup-ec2.sh`는 GPU 이름(H100/H200…)으로 판단했는데, 온프레미스는 **H200 NVL(PCIe 카드)** 구성도 있어 이름만으로는 NVSwitch 유무를 모릅니다. 드라이버가 NVSwitch를 잡으면 `/dev/nvidia-nvswitch0…`이 생기므로 그걸 봅니다. HGX 보드인데 감지가 안 되면 `lspci -d 10de: | grep -i bridge`로 확인하고 §8대로 수동 설치합니다.
+AWS용 `setup-aws.sh`는 GPU 이름(H100/H200…)으로 판단했는데, 온프레미스는 **H200 NVL(PCIe 카드)** 구성도 있어 이름만으로는 NVSwitch 유무를 모릅니다. 드라이버가 NVSwitch를 잡으면 `/dev/nvidia-nvswitch0…`이 생기므로 그걸 봅니다. HGX 보드인데 감지가 안 되면 `lspci -d 10de: | grep -i bridge`로 확인하고 §8대로 수동 설치합니다.
 
 ### 5-3. 런타임 pip 오프라인 처리
 
@@ -195,7 +195,7 @@ pip install --dry-run -r /data/requirements.txt                    # 오프라�
 exit
 ```
 
-`start.sh check`가 `${DATA_PATH}/pip-wheels`와 `${VOLUME_PATH}/root/.config/pip/pip.conf`를 함께 봅니다. `user.sh --root <name>` 컨테이너는 홈이 `${VOLUME_PATH}/root-homes/<name>`이라 `pip.conf`를 그쪽에도 복사해야 합니다.
+`sync.sh check`가 `${DATA_PATH}/pip-wheels`와 `${VOLUME_PATH}/root/.config/pip/pip.conf`를 함께 봅니다. `user.sh --root <name>` 컨테이너는 홈이 `${VOLUME_PATH}/root-homes/<name>`이라 `pip.conf`를 그쪽에도 복사해야 합니다.
 
 ---
 
@@ -219,7 +219,7 @@ exit
 /data                    # DATA_PATH   → 컨테이너 /data   (모든 컨테이너 공유)
 ```
 
-- `setup-host.sh`가 `/appdata`를 `root:root 0775`로 맞춥니다. 설치팀이 정한 권한과 다르면 확인합니다.
+- `setup-onprem.sh`가 `/appdata`를 `root:root 0775`로 맞춥니다. 설치팀이 정한 권한과 다르면 확인합니다.
 
 ---
 
@@ -229,7 +229,7 @@ exit
 
 ```bash
 # 네트워크 개방 시
-cd /appdata/workspace/root/ai-infra/server-setup && sudo ./start.sh pull   # 작업 사본이 root 소유라 sudo
+cd /appdata/workspace/root/ai-infra/server-setup && sudo ./sync.sh pull   # 작업 사본이 root 소유라 sudo
 docker compose build --no-cache && docker compose up -d     # 메인 컨테이너
 sudo ./user.sh rebuild                                       # user.sh 컨테이너 전부
 
@@ -251,7 +251,7 @@ docker compose up -d --force-recreate   # 메인 컨테이너
 sudo ./user.sh rebuild                  # user.sh 컨테이너 전부. 하나만이면 이름을 붙인다
 ```
 
-`NVIDIA_*`·`DOCKER_VERSION`·`VOLUME_DEVICE`·`SSH_PORT`는 호스트 값이라 `setup-host.sh`를 다시 돌려야 반영됩니다(멱등).
+`NVIDIA_*`·`DOCKER_VERSION`·`VOLUME_DEVICE`·`SSH_PORT`는 호스트 값이라 `setup-onprem.sh`를 다시 돌려야 반영됩니다(멱등).
 
 ---
 
@@ -271,6 +271,6 @@ sudo ./user.sh rebuild                  # user.sh 컨테이너 전부. 하나만
 | 컨테이너가 기동 직후 죽고 로그에 `pip install` 에러 | 폐쇄망에서 `EXTRA_REQUIREMENTS` 설치 실패(§5-3), 또는 핵심 패키지 버전을 바꾸려 함. `.env`에서 비우고 `user.sh rebuild <이름>` |
 | `user.sh up` 때 포트 범위 초과 | 일반 사용자 컨테이너가 49개. 쓰지 않는 컨테이너를 `down` |
 | `tensor_parallel_size: 4` 기동 시 NCCL 에러 | HGX인데 Fabric Manager 미기동. `systemctl status nvidia-fabricmanager`, `ls /dev/nvidia-nvswitch*`. 수동: `dnf install -y nvidia-fabricmanager-<드라이버버전> libnvidia-nscq libnvsdm nvidia-imex && systemctl enable --now nvidia-fabricmanager` |
-| `nvidia-smi`는 되는데 `docker run --gpus all` 실패 | `nvidia-ctk runtime configure --runtime=docker && systemctl restart docker` 후 `sudo ./setup-host.sh --phase2` |
-| `dnf update` 후 `nvidia-smi` 버전이 바뀜 | versionlock 누락. `dnf versionlock list \| grep nvidia`가 비어 있으면 `setup-host.sh` 재실행(잠금만 다시 건다) |
+| `nvidia-smi`는 되는데 `docker run --gpus all` 실패 | `nvidia-ctk runtime configure --runtime=docker && systemctl restart docker` 후 `sudo ./setup-onprem.sh --phase2` |
+| `dnf update` 후 `nvidia-smi` 버전이 바뀜 | versionlock 누락. `dnf versionlock list \| grep nvidia`가 비어 있으면 `setup-onprem.sh` 재실행(잠금만 다시 건다) |
 | `docker-compose.yml`의 `apparmor=unconfined` 경고 | RHEL은 AppArmor가 없다. Docker가 해당 옵션을 무시하는지는 **실기동에서 확인 필요** — 에러가 나면 compose에서 그 줄을 빼야 한다 |

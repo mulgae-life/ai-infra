@@ -55,9 +55,9 @@ ai-infra/
 │   └── SETUP_GUIDE.md                # 설치·접속·운영·문제 해결 가이드 (server-setup 과 같은 이름 규칙)
 │
 ├── server-setup/                     # GPU 서버 인프라 (AWS EC2 + 온프레미스 H200, .env PLATFORM으로 구분)
-│   ├── start.sh                      # push(S3) / pull(aws=S3 --delete, onprem=git) / check(폐쇄망 준비 점검)
-│   ├── setup-ec2.sh                  # EC2(Amazon Linux 2023) 호스트. Phase 1 → reboot → Phase 2 자동
-│   ├── setup-host.sh                 # 온프레미스(RHEL 9·10) 호스트. Phase 1 → reboot → Phase 2, 드라이버 versionlock
+│   ├── sync.sh                       # push(S3) / pull(aws=S3 --delete, onprem=git) / check(폐쇄망 준비 점검)
+│   ├── setup-aws.sh                  # EC2(Amazon Linux 2023) 호스트. Phase 1 → reboot → Phase 2 자동
+│   ├── setup-onprem.sh               # 온프레미스(RHEL 9·10) 호스트. Phase 1 → reboot → Phase 2, 드라이버 versionlock
 │   ├── user.sh                       # 다중 사용자 컨테이너 (포트 자동 할당)
 │   ├── docker-compose.yml            # vLLM 베이스 컨테이너
 │   ├── Dockerfile.llm                # vLLM 베이스 + SSH (dev/prd)
@@ -75,7 +75,7 @@ ai-infra/
 │   └── SETUP_GUIDE_ONPREM.md         # 사내 H200 × 4(RHEL 9.8) 호스트 셋업·폐쇄망 대비
 │
 └── llm-serving/                      # LLM/STT 서빙 프레임워크 모음
-    ├── start.sh                      # S3 코드 배포 (push/pull) — 하위 start.sh(서비스 제어)와 역할 다름
+    ├── sync.sh                       # S3 코드 배포 (push/pull). 하위 start.sh는 서비스 제어
     ├── README.md                     # 프레임워크 인덱스
     ├── DEPLOY_GUIDE.md               # 서빙 인프라 배포 가이드 (LLM+STT 공용)
     ├── VLLM_API_GUIDE_research.md    # vLLM 사용자용 API 가이드 — 연구계 :5015
@@ -156,9 +156,9 @@ ai-infra/
 | 파일 | 역할 |
 |------|------|
 | `my-docker-server/docker-compose.yml` | `cfd`(GPU) + `dev`(풀스택) 서비스 정의, 호스트 홈 영속화 |
-| `server-setup/start.sh` | 코드 배포. `push` S3 전체 교체 / `pull`은 `PLATFORM=aws`면 S3 `--delete` 받기, `onprem`이면 git pull / `check` 폐쇄망 준비 점검 |
-| `llm-serving/start.sh` | S3 코드 배포 (`push`/`pull`). 구 `sync.sh` — 하위 `vllm/`·`stt/`·`pii/`의 `start.sh`는 서비스 제어라 역할이 다름 |
-| `server-setup/setup-ec2.sh` | Amazon Linux 2023 호스트 1회 셋업 (사용자/SSH/EBS/Docker/NVIDIA, Phase 1↔2 자동 전환) |
+| `server-setup/sync.sh` | 코드 배포. `push` S3 전체 교체 / `pull`은 `PLATFORM=aws`면 S3 `--delete` 받기, `onprem`이면 git pull / `check` 폐쇄망 준비 점검 |
+| `llm-serving/sync.sh` | S3 코드 배포 (`push`/`pull`). 하위 `vllm/`·`stt/`·`pii/`의 `start.sh`는 서비스 제어 |
+| `server-setup/setup-aws.sh` | Amazon Linux 2023 호스트 1회 셋업 (사용자/SSH/EBS/Docker/NVIDIA, Phase 1↔2 자동 전환) |
 | `server-setup/user.sh` | 사용자별 독립 컨테이너 + 포트 자동 할당(`up`/`down`/`list`/`rebuild`) |
 | `server-setup/Dockerfile.llm` | vLLM 베이스(v0.31.0 정식 이미지) + SSH. dev/prd 모드 분기. 첫 단계에서 베이스 vLLM 버전을 `ARG VLLM_VERSION`과 대조(다르면 중단), 핵심 패키지 조합을 제약(`/opt/vllm-core-constraints.txt`)으로 고정해 requirements를 설치. `pip check`는 설치 전후를 비교해 새 충돌만 막는다(공식 베이스가 NCCL을 덮어써 원래 실패) |
 | `server-setup/image-freeze-0.31.0.txt` | 개발 서버에서 시험을 통과한 0.31 이미지의 기준 해시(`/opt` 세 파일). 운영 빌드 뒤 `sha256sum -c`로 대조 |
@@ -202,7 +202,7 @@ ssh <USERNAME>@localhost -p 5000   # cfd
 cd server-setup
 cp .env.prd .env           # 연구계는 .env.research (S3에서 받은 환경별 원본)
 vim .env                   # VOLUME_DEVICE 등 서버 고유값 확인
-sudo ./setup-ec2.sh        # Phase 1 → 자동 reboot → Phase 2
+sudo ./setup-aws.sh        # Phase 1 → 자동 reboot → Phase 2
 docker compose up -d --build
 sudo ./user.sh up jin --password 1234 --gpus 0,1   # 추가 사용자
 
