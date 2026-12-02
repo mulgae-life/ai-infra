@@ -39,6 +39,7 @@ PC·사내 서버 한 대에 개발용·GPU용 컨테이너를 띄우고 SSH(VSC
 | `.env` | 계정명·비밀번호·UID/GID (`.env.example` 복사, **git 제외**) |
 | `sshd-hardening.conf` | 컨테이너 sshd 브루트포스 대응 (이미지에 포함) |
 | `ssh-guard.sh` / `.service` | 호스트 방화벽 규칙 + 재부팅 후 자동 적용 |
+| `docker-after-hongju.conf` | Docker 를 외장 HDD 마운트 뒤에 기동 (cfd `/data` 볼륨용, 4절) |
 
 ---
 
@@ -173,6 +174,19 @@ Host desktop-pub-cfd
 | `/home/<USERNAME>` | `/opt/docker-homes/<서비스>/<USERNAME>` | 홈 전체 |
 | `/etc/ssh/hostkeys` | `/opt/docker-homes/<서비스>/ssh-hostkeys` | SSH 호스트 키 |
 | `/tmp` | `/opt/docker-homes/<서비스>/tmp` | 임시 파일 (Claude Code `claude-<UID>/` 등). 자동으로 비워지지 않음 → 호스트에서 `du -sh`로 보고 직접 정리 |
+| `/data` (cfd만) | `/mnt/hongju/data` | 대용량 데이터. 외장 HDD(NTFS, 호스트 fstab 마운트) |
+
+**cfd `/data` 볼륨 (외장 HDD)**
+- 호스트 전제: fstab 에 `/mnt/hongju` 마운트(`ntfs-3g`, `nofail`, `norecover`) + `/mnt/hongju/data` 폴더
+- 외장하드가 안 붙었으면 cfd 기동 실패 (`create_host_path: false` — 시스템 디스크에 빈 폴더를 만들어 쓰는 사고 방지)
+- 부팅 순서 고정 (1회):
+  ```bash
+  sudo mkdir -p /etc/systemd/system/docker.service.d
+  sudo cp docker-after-hongju.conf /etc/systemd/system/docker.service.d/after-hongju.conf
+  sudo systemctl daemon-reload
+  ```
+- 호스트에서 `/mnt/hongju`를 다시 마운트하면 cfd 재시작 필요 (컨테이너가 이전 마운트를 계속 봄)
+- NTFS 라 `chmod`·`chown`이 오류 없이 무시됨 (모든 파일 755, 소유자 UID 1000) → 데이터 보관용. 코드·가상환경은 `/workspace`
 
 **홈에 포함되는 것**
 - Claude Code·Codex 로그인과 대화 기록
@@ -251,6 +265,7 @@ docker compose up -d
 | 런타임 | Node.js LTS (nvm), Python 3.12, CUDA 13.4 |
 | 라이브러리 | NumPy, Numba(+`numba-cuda`), CuPy(`cupy-cuda13x`), Matplotlib |
 | 문서/미디어 | pandoc, latexdiff, poppler-utils, qpdf, ImageMagick, librsvg, ffmpeg |
+| 문서 생성·변환 | LibreOffice (Writer/Calc/Impress), npm 전역 docx·pptxgenjs·react·react-dom·react-icons·sharp·playwright |
 | GPU 모니터링 | nvitop, nvtop |
 | 도구 | Git, Claude Code, Codex, Gemini CLI, tmux, cmake, zip/unzip |
 | 로케일 | ko_KR.UTF-8, 서울 타임존, 나눔·Noto CJK 폰트 |

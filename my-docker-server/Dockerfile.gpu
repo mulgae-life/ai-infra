@@ -95,14 +95,18 @@ RUN su - ${USERNAME} -c ". /usr/local/nvm/nvm.sh && npm install -g @openai/codex
 # 문서/미디어 처리: pandoc·latexdiff(TeX), poppler-utils·qpdf(PDF), imagemagick·librsvg2-bin(이미지), ffmpeg
 # 한글 폰트: pandoc HTML·imagemagick·rsvg 출력에서 한글이 네모로 깨지지 않도록 (dev 와 동일 패키지)
 # GPU 모니터링: nvtop
+# 오피스 문서 생성·변환: libreoffice(writer/calc/impress), 전역 npm docx·pptxgenjs·react 계열·sharp·playwright
+#   (2026-10 컨테이너 안에서 수동 설치하던 것)
 RUN apt update && apt install -y \
     ffmpeg imagemagick librsvg2-bin \
     pandoc latexdiff \
     poppler-utils qpdf \
     fonts-nanum fonts-noto-cjk \
     nvtop zip unzip \
+    libreoffice-writer libreoffice-calc libreoffice-impress \
     && rm -rf /var/lib/apt/lists/*
 RUN su - ${USERNAME} -c ". /usr/local/nvm/nvm.sh && npm install -g @google/gemini-cli"
+RUN su - ${USERNAME} -c ". /usr/local/nvm/nvm.sh && npm install -g docx pptxgenjs react react-dom react-icons sharp playwright"
 
 # 홈 디렉토리 초기 파일 백업 (bind mount 시 복원용)
 RUN mkdir -p /etc/docker-home-init && cp -a /home/${USERNAME} /etc/docker-home-init/

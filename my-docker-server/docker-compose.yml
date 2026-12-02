@@ -25,6 +25,11 @@ services:
       - /opt/docker-homes/cfd/${USERNAME}:/home/${USERNAME}
       - /opt/docker-homes/cfd/ssh-hostkeys:/etc/ssh/hostkeys  # 재빌드 후에도 SSH 호스트 키 유지
       - /opt/docker-homes/cfd/tmp:/tmp  # 쓰기 계층에 숨어 쌓이지 않게 호스트에 둔다 (권한은 entrypoint)
+      - type: bind             # 외장 HDD(호스트 fstab 으로 /mnt/hongju 마운트)의 서버용 폴더
+        source: /mnt/hongju/data
+        target: /data
+        bind:
+          create_host_path: false  # 외장하드가 안 붙었으면 시스템 디스크에 빈 폴더를 만들지 않고 기동 실패
     logging:                   # sshd -e 로그(봇 접속 시도 포함)가 무한히 쌓이지 않게 30MB 상한
       driver: json-file
       options:
