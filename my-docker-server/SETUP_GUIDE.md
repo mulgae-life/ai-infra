@@ -38,6 +38,7 @@ PC·사내 서버 한 대에 개발용·GPU용 컨테이너를 띄우고 SSH(VSC
 | `entrypoint.sh` | 기동 시 홈 초기화 + SSH 호스트 키 보관/복원 |
 | `.env` | 계정명·비밀번호·UID/GID (`.env.example` 복사, **git 제외**) |
 | `sshd-hardening.conf` | 컨테이너 sshd 브루트포스 대응 (이미지에 포함) |
+| `tmux.conf` | tmux 공용 설정, 휠 스크롤 속도 (이미지 `/etc/tmux.conf`) |
 | `ssh-guard.sh` / `.service` | 호스트 방화벽 규칙 + 재부팅 후 자동 적용 |
 | `docker-after-hongju.conf` | Docker 를 외장 HDD 마운트 뒤에 기동 (cfd `/data` 볼륨용, 4절) |
 

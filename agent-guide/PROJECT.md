@@ -51,6 +51,7 @@ ai-infra/
 │   ├── entrypoint.sh                 # 홈 디렉토리 초기화 + chown + SSH 호스트 키 보관/복원
 │   ├── .env.example                  # USERNAME/PASSWORD/UID=2000/GID=2000
 │   ├── sshd-hardening.conf           # 컨테이너 sshd 브루트포스 대응 (이미지에 COPY)
+│   ├── tmux.conf                     # tmux 공용 설정, 휠 스크롤 속도 (이미지 /etc/tmux.conf)
 │   ├── ssh-guard.sh / .service       # 호스트 DOCKER-USER 방화벽 (Tailscale·LAN 통과, 그 외 rate-limit)
 │   └── SETUP_GUIDE.md                # 설치·접속·운영·문제 해결 가이드 (server-setup 과 같은 이름 규칙)
 │
@@ -62,6 +63,7 @@ ai-infra/
 │   ├── docker-compose.yml            # vLLM 베이스 컨테이너
 │   ├── Dockerfile.llm                # vLLM 베이스 + SSH (dev/prd)
 │   ├── entrypoint-llm.sh
+│   ├── tmux.conf                     # tmux 공용 설정, 휠 스크롤 속도 (이미지 /etc/tmux.conf)
 │   ├── requirements.txt              # 컨테이너 내 pip (베이스 핵심 패키지 제약을 걸어 설치)
 │   ├── gen-core-constraints.py       # 베이스의 vLLM·torch·transformers 등을 == 제약으로 출력
 │   ├── image-freeze-0.31.0.txt       # 시험을 통과한 0.31 이미지의 기준 해시

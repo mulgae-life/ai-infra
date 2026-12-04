@@ -151,6 +151,9 @@ RUN mkdir -p /run/sshd \
 COPY sshd-hardening.conf /etc/ssh/sshd_config.d/50-hardening.conf
 RUN echo "AllowUsers ${USERNAME}" >> /etc/ssh/sshd_config.d/50-hardening.conf
 
+# tmux 공용 설정 (휠 스크롤 속도). 홈은 호스트 보존이라 ~/.tmux.conf로는 기존 사용자에 반영 안 됨
+COPY tmux.conf /etc/tmux.conf
+
 # ============================================
 # 작업 디렉토리
 # ============================================

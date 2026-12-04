@@ -121,6 +121,9 @@ RUN mkdir -p /run/sshd \
 COPY sshd-hardening.conf /etc/ssh/sshd_config.d/50-hardening.conf
 RUN echo "AllowUsers ${USERNAME}" >> /etc/ssh/sshd_config.d/50-hardening.conf
 
+# tmux 공용 설정 (Dockerfile.dev 와 동일)
+COPY tmux.conf /etc/tmux.conf
+
 # ============================================
 # 작업 디렉토리
 # ============================================
