@@ -21,7 +21,7 @@ PC·사내 서버 한 대에 개발용·GPU용 컨테이너를 띄우고 SSH(VSC
 
 | 컨테이너 | compose 서비스 | 용도 | SSH | 서비스 포트 | 메모리 | 이미지 |
 |---|---|---|---|---|---|---|
-| `dev-fullstack` | `dev` | 풀스택 개발 | **5010** | 5011-5019 | 24g | `Dockerfile.dev` |
+| `dev-fullstack` | `dev` | 풀스택 개발 (GPU 선택) | **5010** | 5011-5019 | 24g | `Dockerfile.dev` |
 | `cfd` | `cfd` | GPU 연산 + 문서/미디어 | **5000** | 5001-5009 | 24g | `Dockerfile.gpu` |
 
 **이름 구분**
@@ -33,14 +33,16 @@ PC·사내 서버 한 대에 개발용·GPU용 컨테이너를 띄우고 SSH(VSC
 
 | 파일 | 역할 |
 |---|---|
-| `docker-compose.yml` | 서비스 정의 (포트·볼륨·메모리·GPU) |
+| `docker-compose.yml` | 서비스 정의 (포트·볼륨·메모리·GPU). 모든 호스트 공통 |
+| `docker-compose.dev-gpu.yml` | 선택: dev 에 GPU 연결 (`.env` `COMPOSE_FILE`) |
+| `docker-compose.data.yml` | 선택: 호스트 데이터 폴더를 cfd·dev `/data` 로 연결 (`.env` `COMPOSE_FILE`·`DATA_DIR`) |
 | `Dockerfile.dev` / `Dockerfile.gpu` | 이미지 내용. 도구 추가 시 수정 |
 | `entrypoint.sh` | 기동 시 홈 초기화 + SSH 호스트 키 보관/복원 |
 | `.env` | 계정명·비밀번호·UID/GID (`.env.example` 복사, **git 제외**) |
 | `sshd-hardening.conf` | 컨테이너 sshd 브루트포스 대응 (이미지에 포함) |
 | `tmux.conf` | tmux 공용 설정, 휠 스크롤 속도 (이미지 `/etc/tmux.conf`) |
 | `ssh-guard.sh` / `.service` | 호스트 방화벽 규칙 + 재부팅 후 자동 적용 |
-| `docker-after-hongju.conf` | Docker 를 외장 HDD 마운트 뒤에 기동 (cfd `/data` 볼륨용, 4절) |
+| `docker-after-hongju.conf` | Docker 를 외장 HDD 마운트 뒤에 기동 (`/data` 볼륨용, 4절) |
 
 ---
 
@@ -50,7 +52,7 @@ PC·사내 서버 한 대에 개발용·GPU용 컨테이너를 띄우고 SSH(VSC
 |---|---|
 | OS | Linux (Ubuntu 검증) |
 | Docker | Docker Engine + Compose v2 |
-| GPU (cfd만) | NVIDIA 드라이버 **R615 이상** (`nvidia-smi`의 CUDA Version ≥ 13.4) + [nvidia-container-toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). 없으면 dev만. 드라이버가 낮으면 `Dockerfile.gpu`의 CUDA 태그를 드라이버 버전 이하로 낮춘다. 12.x로 내리면 같은 파일의 `cupy-cuda13x`→`cupy-cuda12x`, `numba-cuda[cu13]`→`numba-cuda[cu12]`도 함께 바꾼다 |
+| GPU (cfd, dev 는 선택) | NVIDIA 드라이버 **R615 이상** (`nvidia-smi`의 CUDA Version ≥ 13.4) + [nvidia-container-toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). 없으면 dev만. 드라이버가 낮으면 `Dockerfile.gpu`의 CUDA 태그를 드라이버 버전 이하로 낮춘다. 12.x로 내리면 같은 파일의 `cupy-cuda13x`→`cupy-cuda12x`, `numba-cuda[cu13]`→`numba-cuda[cu12]`도 함께 바꾼다 |
 | 권한 | `sudo` 가능 계정. `docker` 그룹이면 docker 명령은 sudo 불필요 |
 | 디스크 | 이미지 약 31GB (cfd 22 + dev 9). 빌드 중에는 빌드 캐시가 더 쌓이므로 여유 70GB 권장. 빌드 후 `docker builder prune`으로 캐시를 회수한다 |
 
@@ -91,6 +93,8 @@ ssh <USERNAME>@localhost -p 5000        # cfd
 | `USERNAME` | 컨테이너 계정 = SSH 로그인 이름 | 호스트 계정과 동일 권장 |
 | `PASSWORD` | SSH·sudo 비밀번호 | 공인 IP 노출 시 길게. 빌드 비밀값으로 전달돼 이미지 이력에 남지 않음. 바꾸면 재빌드 |
 | `UID` / `GID` | 계정 숫자 ID | **호스트와 반드시 일치** (`id -u`/`id -g`) |
+| `COMPOSE_FILE` | 선택 기능 켜기 (생략 시 `docker-compose.yml` 만) | `docker-compose.yml:docker-compose.dev-gpu.yml:docker-compose.data.yml` 처럼 `:` 로 연결. 첫 항목은 `docker-compose.yml` |
+| `DATA_DIR` | `/data` 로 연결할 호스트 폴더 | `docker-compose.data.yml` 을 켰을 때만. 비우면 기동 거부 |
 
 - UID/GID 불일치 → `/workspace` 파일 권한 어긋남
 - 기본값 2000 = 클라우드 서버 기준. 개인 PC는 보통 1000
@@ -175,19 +179,23 @@ Host desktop-pub-cfd
 | `/home/<USERNAME>` | `/opt/docker-homes/<서비스>/<USERNAME>` | 홈 전체 |
 | `/etc/ssh/hostkeys` | `/opt/docker-homes/<서비스>/ssh-hostkeys` | SSH 호스트 키 |
 | `/tmp` | `/opt/docker-homes/<서비스>/tmp` | 임시 파일 (Claude Code `claude-<UID>/` 등). 자동으로 비워지지 않음 → 호스트에서 `du -sh`로 보고 직접 정리 |
-| `/data` (cfd만) | `/mnt/hongju/data` | 대용량 데이터. 외장 HDD(NTFS, 호스트 fstab 마운트) |
+| `/data` (선택) | `.env` `DATA_DIR` (cfd·dev 공유) | 대용량 데이터. `docker-compose.data.yml` 을 켠 호스트만 |
 
-**cfd `/data` 볼륨 (외장 HDD)**
+**`/data` 볼륨 (선택)**
+- 켜기: `.env` 의 `COMPOSE_FILE` 에 `docker-compose.data.yml` 추가 + `DATA_DIR` 지정
+- `DATA_DIR` 폴더가 없으면 cfd·dev 기동 실패 (`create_host_path: false` — 시스템 디스크에 빈 폴더를 만들어 쓰는 사고 방지)
+
+**hjjo-desktop: 외장 HDD (`DATA_DIR=/mnt/hongju/data`)**
 - 호스트 전제: fstab 에 `/mnt/hongju` 마운트(`ntfs-3g`, `nofail`, `norecover`) + `/mnt/hongju/data` 폴더
-- 외장하드가 안 붙었으면 cfd 기동 실패 (`create_host_path: false` — 시스템 디스크에 빈 폴더를 만들어 쓰는 사고 방지)
 - 부팅 순서 고정 (1회):
   ```bash
   sudo mkdir -p /etc/systemd/system/docker.service.d
   sudo cp docker-after-hongju.conf /etc/systemd/system/docker.service.d/after-hongju.conf
   sudo systemctl daemon-reload
   ```
-- 호스트에서 `/mnt/hongju`를 다시 마운트하면 cfd 재시작 필요 (컨테이너가 이전 마운트를 계속 봄)
+- 호스트에서 `/mnt/hongju`를 다시 마운트하면 cfd·dev 재시작 필요 (컨테이너가 이전 마운트를 계속 봄)
 - NTFS 라 `chmod`·`chown`이 오류 없이 무시됨 (모든 파일 755, 소유자 UID 1000) → 데이터 보관용. 코드·가상환경은 `/workspace`
+- 쓰기는 UID 1000 만 가능 → `.env` 의 `UID` 가 1000 이 아니면 컨테이너에서 읽기만 됨
 
 **홈에 포함되는 것**
 - Claude Code·Codex 로그인과 대화 기록
@@ -255,7 +263,9 @@ docker compose up -d
 | 프레임워크 | Next.js, FastAPI, LangChain |
 | DB/검색 | PostgreSQL client, Supabase CLI, ChromaDB |
 | 크롤링/테스트 | Playwright + Chromium, BeautifulSoup |
-| 문서 변환 | LibreOffice (Writer/Impress), poppler-utils |
+| 문서 변환 | LibreOffice (Writer/Impress), poppler-utils, pandoc, qpdf |
+| 문서 생성 | npm 전역 docx·pptxgenjs·react·react-dom·react-icons·sharp·playwright |
+| GPU (선택, `docker-compose.dev-gpu.yml`) | 드라이버만 연결 (`nvidia-smi`, PyTorch 등 CUDA 내장 휠). CUDA 툴킷(`nvcc`)은 cfd. cfd 와 GPU·VRAM 공유 |
 | 도구 | Git, GitHub CLI, Claude Code, Codex, tmux, fzf, ripgrep, zip/unzip |
 | 로케일 | ko_KR.UTF-8, 서울 타임존, 나눔·Noto CJK 폰트 |
 
@@ -354,7 +364,7 @@ sudo iptables -L DOCKER-USER -v -n                   # 차단 카운터 확인
 - **원인**: `.env` UID/GID ≠ 호스트 계정
 - **해결**: `.env` 수정 → `docker compose up -d --build`
 
-### 🎮 cfd에서 `nvidia-smi` 실패
+### 🎮 cfd·dev에서 `nvidia-smi` 실패
 
 - **원인**: nvidia-container-toolkit 미설치 또는 드라이버 문제
 - **해결**: 호스트 `nvidia-smi` 확인 → toolkit 설치 → `sudo nvidia-ctk runtime configure --runtime=docker` → `sudo systemctl restart docker`
@@ -386,8 +396,8 @@ sudo iptables -L DOCKER-USER -v -n                   # 차단 카운터 확인
 | 변경 대상 | 수정 위치 | 비고 |
 |---|---|---|
 | 메모리 제한 | `docker-compose.yml` → `deploy.resources.limits.memory` | 아래 표 참고 |
-| 사용 GPU 수 | `docker-compose.yml` → cfd `devices.count` | `all` → `1` 등 |
-| GPU 없는 환경 | `docker compose up -d dev`로 dev만 기동 | 인자 없는 `up`을 쓰려면 cfd의 `deploy` 블록 삭제 |
+| 사용 GPU 수 | `docker-compose.yml` → cfd `devices.count` (dev 는 `docker-compose.dev-gpu.yml`) | `all` → `1` 등 |
+| GPU 없는 환경 | `docker compose up -d dev`로 dev만 기동 (`COMPOSE_FILE` 에 `docker-compose.dev-gpu.yml` 빼기) | 인자 없는 `up`을 쓰려면 cfd의 `deploy` 블록 삭제 |
 | CUDA 버전 | `Dockerfile.gpu` 1행 `FROM` | [태그 목록](https://hub.docker.com/r/nvidia/cuda/tags) |
 | Node.js 버전 | 두 Dockerfile의 `nvm install --lts` | 예: `nvm install 22 && nvm alias default 22` |
 | Python 패키지 | 각 Dockerfile `pip install --no-cache-dir` 블록 | |

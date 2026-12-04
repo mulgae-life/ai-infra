@@ -1,0 +1,18 @@
+# 선택: 호스트의 대용량 데이터 폴더를 cfd·dev 의 /data 로 연결 (두 컨테이너가 공유)
+# 켜기: .env 의 COMPOSE_FILE 에 추가하고 DATA_DIR 에 호스트 경로 지정 (2절 `.env` 항목)
+# create_host_path: false → 폴더가 없으면(외장하드 미연결 등) 시스템 디스크에 빈 폴더를 만들지 않고 기동 실패
+services:
+  cfd:
+    volumes:
+      - type: bind
+        source: ${DATA_DIR:?DATA_DIR 를 .env 에 지정}
+        target: /data
+        bind:
+          create_host_path: false
+  dev:
+    volumes:
+      - type: bind
+        source: ${DATA_DIR:?DATA_DIR 를 .env 에 지정}
+        target: /data
+        bind:
+          create_host_path: false

@@ -1,0 +1,13 @@
+# 선택: dev 에도 GPU 연결 (NVIDIA GPU + nvidia-container-toolkit 있는 호스트만)
+# 켜기: .env 의 COMPOSE_FILE 에 추가 (2절 `.env` 항목)
+# - cfd 와 같은 GPU·VRAM 을 나눠 쓴다
+# - CUDA 툴킷 없이 드라이버만 연결 → nvidia-smi, CUDA 내장 pip 휠(PyTorch 등)은 동작, nvcc 는 cfd
+services:
+  dev:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
