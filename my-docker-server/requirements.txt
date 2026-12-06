@@ -1,5 +1,6 @@
 # cfd·dev 공용 이미지의 시스템 파이썬 패키지 (Dockerfile 에서 설치)
 # 홈(~/.local)에 쌓인 패키지 목록은 requirements-home/ 에 따로 둔다
+# 의존성까지 포함한 실제 설치 판본은 constraints.txt 가 잠근다
 
 # --- GPU 연산 (판본 고정) ---
 # CUDA 13 대응: CuPy 는 cuda13x 휠, Numba 의 CUDA 지원은 numba-cuda 패키지(cu13)가 맡는다

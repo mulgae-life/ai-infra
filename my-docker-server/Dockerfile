@@ -51,11 +51,12 @@ ENV PATH=$NVM_DIR/versions/node/default/bin:$PATH
 # ============================================
 # Python 패키지
 # ============================================
-# 목록·판본 고정 이유는 requirements.txt. 한 명령으로 설치해 고정 판본 안에서 의존성을 맞춘다
+# 목록은 requirements.txt, 전체 판본 잠금은 constraints.txt
 # --ignore-installed: apt 가 설치한 파이썬 패키지는 pip 가 제거하지 못해 설치가 실패한다
-COPY requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir --ignore-installed -r /tmp/requirements.txt \
-    && rm /tmp/requirements.txt
+COPY requirements.txt constraints.txt /tmp/
+RUN pip install --no-cache-dir --ignore-installed \
+    -r /tmp/requirements.txt -c /tmp/constraints.txt \
+    && rm /tmp/requirements.txt /tmp/constraints.txt
 
 # ============================================
 # Playwright 의존성 + Chromium

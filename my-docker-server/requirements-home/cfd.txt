@@ -1,13 +1,15 @@
 # cfd 홈(~/.local)에 직접 설치해 쓰던 패키지 (이미지에는 없음, 새 서버 복원용)
 # 복원: cfd 안에서 pip install -r /workspace/ai-infra/my-docker-server/requirements-home/cfd.txt
 # 최상위 패키지만 판본 고정, 의존성은 pip 가 맞춘다. 이미지 requirements.txt 에 있는 것은 뺐다
+# cffconvert 는 jsonschema<4 고정이라 이미지의 mcp·chromadb(jsonschema>=4.19)와 충돌 → 전용 가상환경에 설치:
+#   python3 -m venv ~/.venvs/cffconvert && ~/.venvs/cffconvert/bin/pip install cffconvert==2.0.0
+#   ln -s ~/.venvs/cffconvert/bin/cffconvert ~/.local/bin/cffconvert
 # torch·torchvision: CUDA 13.2 빌드(+cu132)는 PyTorch 저장소에만 있다
 --extra-index-url https://download.pytorch.org/whl/cu132
 torch==2.14.1+cu132
 torchvision==0.29.1+cu132
 av==16.1.0
-brotli==1.2.0
-cffconvert==2.0.0
+brotli==1.2.1
 curl_cffi==0.16.0
 fpdf2==2.8.7
 gpustat==1.1.1

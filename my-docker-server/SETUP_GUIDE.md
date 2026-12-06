@@ -38,6 +38,7 @@ PC·사내 서버 한 대에 개발용·GPU용 컨테이너를 띄우고 SSH(VSC
 | `docker-compose.data.yml` | 선택: 호스트 데이터 폴더를 cfd·dev `/data` 로 연결 (`.env` `COMPOSE_FILE`·`DATA_DIR`) |
 | `Dockerfile` | 공용 이미지 내용. 도구 추가 시 수정 |
 | `requirements.txt` | 이미지에 넣는 시스템 파이썬 패키지 (판본 고정 이유 포함) |
+| `constraints.txt` | 이미지 파이썬 패키지 전체 판본 잠금. 재빌드해도 같은 판 설치 (9절) |
 | `requirements-home/cfd.txt`·`dev.txt` | 홈(`~/.local`)에 직접 설치해 쓰던 패키지 목록. 새 서버 복원용 (4절) |
 | `.dockerignore` | 빌드에 쓰는 파일만 보냄 (`.env` 제외) |
 | `entrypoint.sh` | 기동 시 홈 초기화 + SSH 호스트 키 보관/복원 |
@@ -402,7 +403,7 @@ sudo iptables -L DOCKER-USER -v -n                   # 차단 카운터 확인
 | GPU 없는 환경 | `docker compose up -d dev`로 dev만 기동 (`COMPOSE_FILE` 에 `docker-compose.dev-gpu.yml` 빼기) | 인자 없는 `up`을 쓰려면 cfd의 `deploy` 블록 삭제 |
 | CUDA 버전 | `Dockerfile` `FROM` 줄 | [태그 목록](https://hub.docker.com/r/nvidia/cuda/tags) |
 | Node.js 버전 | `Dockerfile`의 `nvm install --lts` | 예: `nvm install 22 && nvm alias default 22` |
-| Python 패키지 | `requirements.txt` | Numba·CuPy·`numpy<2.5` 고정 판본 안에서 맞춘다 |
+| Python 패키지 | 추가: `requirements.txt` / 판 올리기: `constraints.txt` | 판 올리기 절차는 `constraints.txt` 머리 주석. 올린 뒤 각 컨테이너에서 `pip check` |
 | apt / npm 전역 | `Dockerfile` `# 추가 도구` 블록 | 5절 절차 |
 | 포트 범위 | `docker-compose.yml` `ports` + Dockerfile `EXPOSE` | **함께** 수정. 공인 IP 사용 시 공유기·`ssh-guard.sh` `PORTS`도 |
 | 작업 디렉토리 | `docker-compose.yml` `/workspace:/workspace` 앞쪽 | 호스트 경로 |

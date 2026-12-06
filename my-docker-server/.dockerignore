@@ -2,6 +2,7 @@
 # .env(비밀번호)가 빌드 컨텍스트로 넘어가지 않게 기본은 모두 제외
 *
 !requirements.txt
+!constraints.txt
 !entrypoint.sh
 !sshd-hardening.conf
 !tmux.conf
