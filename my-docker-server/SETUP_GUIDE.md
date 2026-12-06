@@ -37,6 +37,9 @@ PC·사내 서버 한 대에 개발용·GPU용 컨테이너를 띄우고 SSH(VSC
 | `docker-compose.dev-gpu.yml` | 선택: dev 에 GPU 연결 (`.env` `COMPOSE_FILE`) |
 | `docker-compose.data.yml` | 선택: 호스트 데이터 폴더를 cfd·dev `/data` 로 연결 (`.env` `COMPOSE_FILE`·`DATA_DIR`) |
 | `Dockerfile` | 공용 이미지 내용. 도구 추가 시 수정 |
+| `requirements.txt` | 이미지에 넣는 시스템 파이썬 패키지 (판본 고정 이유 포함) |
+| `requirements-home/cfd.txt`·`dev.txt` | 홈(`~/.local`)에 직접 설치해 쓰던 패키지 목록. 새 서버 복원용 (4절) |
+| `.dockerignore` | 빌드에 쓰는 파일만 보냄 (`.env` 제외) |
 | `entrypoint.sh` | 기동 시 홈 초기화 + SSH 호스트 키 보관/복원 |
 | `.env` | 계정명·비밀번호·UID/GID (`.env.example` 복사, **git 제외**) |
 | `sshd-hardening.conf` | 컨테이너 sshd 브루트포스 대응 (이미지에 포함) |
@@ -202,10 +205,15 @@ Host desktop-pub-cfd
 - SSH 키, git 설정, `.bashrc`, `.tmux.conf`
 - npm/pip 캐시
 - 홈에 설치한 도구: `pip install --user`, `~/.local/bin`, TinyTeX(`tlmgr`)
+  - 일반 계정의 `pip install` 은 `--user` 없이도 홈에 설치됨 (시스템 위치는 root 전용)
+  - 홈 패키지가 이미지 패키지보다 우선. 이미지 판본 확인은 `python3 -s`
+  - 새 서버는 홈이 비어 있음 → `requirements-home/<서비스>.txt` 로 복원
+  - 목록 갱신: 컨테이너 안에서 `pip list --user --not-required --format=freeze` 후 이미지에 있는 것은 빼고 반영
 
 **홈 초기값**
 - 첫 기동 시 홈이 비어 있으면 → Dockerfile 초기 설정 복사
-- 이후 → 기존 홈 우선 (Dockerfile의 `.bashrc` 변경은 반영 안 됨)
+- 이후 → 기존 홈 우선 (Dockerfile의 `~/.bashrc` 변경은 반영 안 됨)
+- 이미지가 정하는 셸 환경(nvm·CUDA 경로)은 `/etc/bash.bashrc` 에 둠 → 예전 홈에도 반영
 
 ### ❌ 사라지는 것 (이미지 계층)
 
@@ -260,12 +268,12 @@ cfd·dev 공용 이미지 `devbox` (`Dockerfile`). 컨테이너마다 쓰기 계
 |---|---|
 | 런타임 | Node.js LTS (nvm), Python 3.12, CUDA 13.4 (`nvcc` 포함) |
 | 패키지 매니저 | pnpm, yarn, pip |
-| GPU 연산 | NumPy(`<2.5`), Numba(+`numba-cuda`), CuPy(`cupy-cuda13x`), Matplotlib |
+| GPU·수치 연산 | NumPy(`<2.5`), Numba(+`numba-cuda`), CuPy(`cupy-cuda13x`), SciPy, Matplotlib |
 | 개발 | FastAPI, LangChain, OpenAI·Anthropic SDK, Next.js(npm) |
 | DB/검색 | PostgreSQL client, Supabase CLI, ChromaDB |
 | 크롤링/테스트 | Playwright + Chromium, BeautifulSoup |
 | 문서/미디어 | pandoc, latexdiff, poppler-utils, qpdf, ImageMagick, librsvg, ffmpeg |
-| 문서 생성·변환 | LibreOffice (Writer/Calc/Impress), npm 전역 docx·pptxgenjs·react·react-dom·react-icons·sharp·playwright |
+| 문서 생성·변환 | LibreOffice (Writer/Calc/Impress), npm 전역 docx·pptxgenjs·react·react-dom·react-icons·sharp·playwright, 파이썬 python-docx·python-pptx·openpyxl·PyMuPDF·pdfplumber·pdf2image |
 | GPU 모니터링 | nvitop, nvtop |
 | 도구 | Git, GitHub CLI, Claude Code, Codex, Gemini CLI, tmux, fzf, ripgrep, cmake, zip/unzip |
 | 로케일 | ko_KR.UTF-8, 서울 타임존, 나눔·Noto CJK 폰트 |
@@ -394,7 +402,7 @@ sudo iptables -L DOCKER-USER -v -n                   # 차단 카운터 확인
 | GPU 없는 환경 | `docker compose up -d dev`로 dev만 기동 (`COMPOSE_FILE` 에 `docker-compose.dev-gpu.yml` 빼기) | 인자 없는 `up`을 쓰려면 cfd의 `deploy` 블록 삭제 |
 | CUDA 버전 | `Dockerfile` `FROM` 줄 | [태그 목록](https://hub.docker.com/r/nvidia/cuda/tags) |
 | Node.js 버전 | `Dockerfile`의 `nvm install --lts` | 예: `nvm install 22 && nvm alias default 22` |
-| Python 패키지 | `Dockerfile` `pip install --no-cache-dir` 블록 | Numba·CuPy·`numpy<2.5` 고정 판본 안에서 맞춘다 |
+| Python 패키지 | `requirements.txt` | Numba·CuPy·`numpy<2.5` 고정 판본 안에서 맞춘다 |
 | apt / npm 전역 | `Dockerfile` `# 추가 도구` 블록 | 5절 절차 |
 | 포트 범위 | `docker-compose.yml` `ports` + Dockerfile `EXPOSE` | **함께** 수정. 공인 IP 사용 시 공유기·`ssh-guard.sh` `PORTS`도 |
 | 작업 디렉토리 | `docker-compose.yml` `/workspace:/workspace` 앞쪽 | 호스트 경로 |

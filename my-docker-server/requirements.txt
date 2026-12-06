@@ -1,0 +1,68 @@
+# cfd·dev 공용 이미지의 시스템 파이썬 패키지 (Dockerfile 에서 설치)
+# 홈(~/.local)에 쌓인 패키지 목록은 requirements-home/ 에 따로 둔다
+
+# --- GPU 연산 (판본 고정) ---
+# CUDA 13 대응: CuPy 는 cuda13x 휠, Numba 의 CUDA 지원은 numba-cuda 패키지(cu13)가 맡는다
+# numpy<2.5: numba-cuda 0.30.4 가 NumPy 2.5 에서 제거된 np.row_stack 을 참조해 커널 컴파일이 실패한다
+# Numba·CuPy 판본 고정: 연구 코드와 홈(~/.local)의 AI 의존성이 이 조합으로 검증됐다.
+# 재빌드로 판이 말없이 바뀌지 않게 하고, 올릴 때는 홈 쪽과 함께 다시 검증한다
+numpy<2.5
+numba==0.68.0
+numba-cuda[cu13]==0.30.4
+cupy-cuda13x==14.2.0
+matplotlib
+scipy
+nvitop
+
+# --- LLM·에이전트 ---
+openai
+anthropic
+langchain-core
+langchain-openai
+langchain-anthropic
+langchain-google-genai
+langchain-ollama
+chromadb
+kiwipiepy
+fastmcp
+notion-client
+
+# --- 웹 서버·DB ---
+fastapi
+uvicorn
+pydantic
+pydantic-settings
+sse-starlette
+sqlmodel
+jinja2
+python-multipart
+supabase
+python-dotenv
+
+# --- 크롤링·HTTP ---
+playwright
+beautifulsoup4
+lxml
+requests
+httpx
+aiohttp
+
+# --- 문서·데이터 ---
+PyPDF2
+pypdf
+python-docx
+openpyxl
+markdown
+nh3
+PyYAML
+pandas
+python-pptx
+PyMuPDF
+pdfplumber
+pdf2image
+
+# --- 개발 도구 ---
+pytest
+ipython
+black
+ruff

@@ -1,0 +1,8 @@
+# dev 홈(~/.local)에 직접 설치해 쓰던 패키지 (이미지에는 없음, 새 서버 복원용)
+# 복원: dev 안에서 pip install -r /workspace/ai-infra/my-docker-server/requirements-home/dev.txt
+# 최상위 패키지만 판본 고정, 의존성은 pip 가 맞춘다. 이미지 requirements.txt 에 있는 것은 뺐다
+bm25s==0.3.2
+langchain-huggingface==1.2.1
+pexpect==4.9.0
+pykrx==1.2.8
+ragas==0.4.3

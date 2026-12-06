@@ -1,0 +1,7 @@
+# 빌드에 쓰는 파일만 보낸다 (Dockerfile 의 COPY 대상)
+# .env(비밀번호)가 빌드 컨텍스트로 넘어가지 않게 기본은 모두 제외
+*
+!requirements.txt
+!entrypoint.sh
+!sshd-hardening.conf
+!tmux.conf

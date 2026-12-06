@@ -1,0 +1,31 @@
+# cfd 홈(~/.local)에 직접 설치해 쓰던 패키지 (이미지에는 없음, 새 서버 복원용)
+# 복원: cfd 안에서 pip install -r /workspace/ai-infra/my-docker-server/requirements-home/cfd.txt
+# 최상위 패키지만 판본 고정, 의존성은 pip 가 맞춘다. 이미지 requirements.txt 에 있는 것은 뺐다
+# torch·torchvision: CUDA 13.2 빌드(+cu132)는 PyTorch 저장소에만 있다
+--extra-index-url https://download.pytorch.org/whl/cu132
+torch==2.14.1+cu132
+torchvision==0.29.1+cu132
+av==16.1.0
+brotli==1.2.0
+cffconvert==2.0.0
+curl_cffi==0.16.0
+fpdf2==2.8.7
+gpustat==1.1.1
+grip==4.6.2
+latex2mathml==3.79.0
+markdown_pdf==1.13.1
+nvidia-cuda-cupti==13.2.86
+nvidia-cuda-runtime==13.2.86
+nvidia-cufft==12.2.0.57
+nvidia-cufile==1.17.1.22
+nvidia-curand==10.4.2.66
+nvidia-cusolver==12.2.0.11
+nvidia-nvtx==13.2.86
+pdetransformer==0.1.11
+poppler-utils==0.1.0
+pyflakes==3.4.0
+pymdown-extensions==10.21
+pypandoc_binary==1.17
+py-spy==0.4.2
+weasyprint==68.1
+zopfli==0.4.1
