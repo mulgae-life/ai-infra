@@ -3,8 +3,8 @@
 PC·사내 서버 한 대에 개발용·GPU용 컨테이너를 띄우고 SSH(VSCode Remote-SSH 포함)로 접속하는 구성.
 
 **제공 기능**
-- 풀스택 개발 컨테이너 `dev-fullstack` (Ubuntu 24.04)
-- GPU 연산 컨테이너 `cfd` (CUDA 13.4)
+- 풀스택 개발 컨테이너 `dev-fullstack`, GPU 연산 컨테이너 `cfd`
+- 두 컨테이너가 같은 이미지(`devbox`, CUDA 13.4 + Ubuntu 24.04)를 쓰고 환경은 각자 격리
 - 코드·홈·SSH 호스트 키 호스트 보존 → 재빌드해도 유지
 - Claude Code / Codex / Gemini CLI 내장
 - SSH 브루트포스 대응 (컨테이너 sshd 설정 + 호스트 방화벽)
@@ -21,8 +21,8 @@ PC·사내 서버 한 대에 개발용·GPU용 컨테이너를 띄우고 SSH(VSC
 
 | 컨테이너 | compose 서비스 | 용도 | SSH | 서비스 포트 | 메모리 | 이미지 |
 |---|---|---|---|---|---|---|
-| `dev-fullstack` | `dev` | 풀스택 개발 (GPU 선택) | **5010** | 5011-5019 | 24g | `Dockerfile.dev` |
-| `cfd` | `cfd` | GPU 연산 + 문서/미디어 | **5000** | 5001-5009 | 24g | `Dockerfile.gpu` |
+| `dev-fullstack` | `dev` | 풀스택 개발 (GPU 선택) | **5010** | 5011-5019 | 24g | `devbox` |
+| `cfd` | `cfd` | GPU 연산 + 문서/미디어 | **5000** | 5001-5009 | 24g | `devbox` |
 
 **이름 구분**
 - `docker compose ...` → 서비스 이름 (`dev`, `cfd`)
@@ -36,7 +36,7 @@ PC·사내 서버 한 대에 개발용·GPU용 컨테이너를 띄우고 SSH(VSC
 | `docker-compose.yml` | 서비스 정의 (포트·볼륨·메모리·GPU). 모든 호스트 공통 |
 | `docker-compose.dev-gpu.yml` | 선택: dev 에 GPU 연결 (`.env` `COMPOSE_FILE`) |
 | `docker-compose.data.yml` | 선택: 호스트 데이터 폴더를 cfd·dev `/data` 로 연결 (`.env` `COMPOSE_FILE`·`DATA_DIR`) |
-| `Dockerfile.dev` / `Dockerfile.gpu` | 이미지 내용. 도구 추가 시 수정 |
+| `Dockerfile` | 공용 이미지 내용. 도구 추가 시 수정 |
 | `entrypoint.sh` | 기동 시 홈 초기화 + SSH 호스트 키 보관/복원 |
 | `.env` | 계정명·비밀번호·UID/GID (`.env.example` 복사, **git 제외**) |
 | `sshd-hardening.conf` | 컨테이너 sshd 브루트포스 대응 (이미지에 포함) |
@@ -52,9 +52,9 @@ PC·사내 서버 한 대에 개발용·GPU용 컨테이너를 띄우고 SSH(VSC
 |---|---|
 | OS | Linux (Ubuntu 검증) |
 | Docker | Docker Engine + Compose v2 |
-| GPU (cfd, dev 는 선택) | NVIDIA 드라이버 **R615 이상** (`nvidia-smi`의 CUDA Version ≥ 13.4) + [nvidia-container-toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). 없으면 dev만. 드라이버가 낮으면 `Dockerfile.gpu`의 CUDA 태그를 드라이버 버전 이하로 낮춘다. 12.x로 내리면 같은 파일의 `cupy-cuda13x`→`cupy-cuda12x`, `numba-cuda[cu13]`→`numba-cuda[cu12]`도 함께 바꾼다 |
+| GPU (cfd, dev 는 선택) | NVIDIA 드라이버 **R615 이상** (`nvidia-smi`의 CUDA Version ≥ 13.4) + [nvidia-container-toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). 없으면 dev만. 드라이버가 낮으면 `Dockerfile`의 CUDA 태그를 드라이버 버전 이하로 낮춘다. 12.x로 내리면 같은 파일의 `cupy-cuda13x`→`cupy-cuda12x`, `numba-cuda[cu13]`→`numba-cuda[cu12]`도 함께 바꾼다 |
 | 권한 | `sudo` 가능 계정. `docker` 그룹이면 docker 명령은 sudo 불필요 |
-| 디스크 | 이미지 약 31GB (cfd 22 + dev 9). 빌드 중에는 빌드 캐시가 더 쌓이므로 여유 70GB 권장. 빌드 후 `docker builder prune`으로 캐시를 회수한다 |
+| 디스크 | 공용 이미지 `devbox` 약 26GB (CUDA 바탕 이미지 12GB 포함). 빌드 중 임시 계층까지 고려해 여유 40GB 권장. 빌드 후 `docker builder prune`으로 쓰지 않는 캐시를 회수한다 |
 
 ```bash
 # Docker 미설치 시
@@ -236,7 +236,7 @@ Host desktop-pub-cfd
 
 ### 도구 추가 절차
 
-1. `Dockerfile.gpu` / `Dockerfile.dev`의 `# 추가 도구` 블록에 추가
+1. `Dockerfile`의 `# 추가 도구` 블록에 추가
    - apt 패키지 → `apt install -y` 줄
    - npm 전역 → `npm install -g` 줄
 2. `docker compose up -d --build` → 앞 단계는 캐시, 추가분만 설치
@@ -254,32 +254,26 @@ docker compose up -d
 
 ## 6. 이미지 구성
 
-### dev-fullstack
+cfd·dev 공용 이미지 `devbox` (`Dockerfile`). 컨테이너마다 쓰기 계층·홈이 따로라 한쪽 설치가 다른 쪽에 영향을 주지 않는다.
 
 | 영역 | 구성 |
 |---|---|
-| 런타임 | Node.js LTS (nvm), Python 3.12 |
+| 런타임 | Node.js LTS (nvm), Python 3.12, CUDA 13.4 (`nvcc` 포함) |
 | 패키지 매니저 | pnpm, yarn, pip |
-| 프레임워크 | Next.js, FastAPI, LangChain |
+| GPU 연산 | NumPy(`<2.5`), Numba(+`numba-cuda`), CuPy(`cupy-cuda13x`), Matplotlib |
+| 개발 | FastAPI, LangChain, OpenAI·Anthropic SDK, Next.js(npm) |
 | DB/검색 | PostgreSQL client, Supabase CLI, ChromaDB |
 | 크롤링/테스트 | Playwright + Chromium, BeautifulSoup |
-| 문서 변환 | LibreOffice (Writer/Impress), poppler-utils, pandoc, qpdf |
-| 문서 생성 | npm 전역 docx·pptxgenjs·react·react-dom·react-icons·sharp·playwright |
-| GPU (선택, `docker-compose.dev-gpu.yml`) | 드라이버만 연결 (`nvidia-smi`, PyTorch 등 CUDA 내장 휠). CUDA 툴킷(`nvcc`)은 cfd. cfd 와 GPU·VRAM 공유 |
-| 도구 | Git, GitHub CLI, Claude Code, Codex, tmux, fzf, ripgrep, zip/unzip |
-| 로케일 | ko_KR.UTF-8, 서울 타임존, 나눔·Noto CJK 폰트 |
-
-### cfd
-
-| 영역 | 구성 |
-|---|---|
-| 런타임 | Node.js LTS (nvm), Python 3.12, CUDA 13.4 |
-| 라이브러리 | NumPy, Numba(+`numba-cuda`), CuPy(`cupy-cuda13x`), Matplotlib |
 | 문서/미디어 | pandoc, latexdiff, poppler-utils, qpdf, ImageMagick, librsvg, ffmpeg |
 | 문서 생성·변환 | LibreOffice (Writer/Calc/Impress), npm 전역 docx·pptxgenjs·react·react-dom·react-icons·sharp·playwright |
 | GPU 모니터링 | nvitop, nvtop |
-| 도구 | Git, Claude Code, Codex, Gemini CLI, tmux, cmake, zip/unzip |
+| 도구 | Git, GitHub CLI, Claude Code, Codex, Gemini CLI, tmux, fzf, ripgrep, cmake, zip/unzip |
 | 로케일 | ko_KR.UTF-8, 서울 타임존, 나눔·Noto CJK 폰트 |
+
+**GPU 연결**
+- cfd: 항상 (`docker-compose.yml`)
+- dev: 선택 (`docker-compose.dev-gpu.yml`). 연결하면 cfd 와 같은 GPU·VRAM 을 나눠 쓴다
+- GPU 를 연결하지 않아도 이미지는 그대로 뜬다 (CUDA 기능만 못 씀)
 
 **참고**
 - pandoc PDF 출력 → TeX 필요. 이미지에 없음, 홈에 TinyTeX 설치 시 재빌드 후에도 유지
@@ -398,10 +392,10 @@ sudo iptables -L DOCKER-USER -v -n                   # 차단 카운터 확인
 | 메모리 제한 | `docker-compose.yml` → `deploy.resources.limits.memory` | 아래 표 참고 |
 | 사용 GPU 수 | `docker-compose.yml` → cfd `devices.count` (dev 는 `docker-compose.dev-gpu.yml`) | `all` → `1` 등 |
 | GPU 없는 환경 | `docker compose up -d dev`로 dev만 기동 (`COMPOSE_FILE` 에 `docker-compose.dev-gpu.yml` 빼기) | 인자 없는 `up`을 쓰려면 cfd의 `deploy` 블록 삭제 |
-| CUDA 버전 | `Dockerfile.gpu` 1행 `FROM` | [태그 목록](https://hub.docker.com/r/nvidia/cuda/tags) |
-| Node.js 버전 | 두 Dockerfile의 `nvm install --lts` | 예: `nvm install 22 && nvm alias default 22` |
-| Python 패키지 | 각 Dockerfile `pip install --no-cache-dir` 블록 | |
-| apt / npm 전역 | 각 Dockerfile `# 추가 도구` 블록 | 5절 절차 |
+| CUDA 버전 | `Dockerfile` `FROM` 줄 | [태그 목록](https://hub.docker.com/r/nvidia/cuda/tags) |
+| Node.js 버전 | `Dockerfile`의 `nvm install --lts` | 예: `nvm install 22 && nvm alias default 22` |
+| Python 패키지 | `Dockerfile` `pip install --no-cache-dir` 블록 | Numba·CuPy·`numpy<2.5` 고정 판본 안에서 맞춘다 |
+| apt / npm 전역 | `Dockerfile` `# 추가 도구` 블록 | 5절 절차 |
 | 포트 범위 | `docker-compose.yml` `ports` + Dockerfile `EXPOSE` | **함께** 수정. 공인 IP 사용 시 공유기·`ssh-guard.sh` `PORTS`도 |
 | 작업 디렉토리 | `docker-compose.yml` `/workspace:/workspace` 앞쪽 | 호스트 경로 |
 

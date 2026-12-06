@@ -3,14 +3,14 @@ services:
   cfd:
     build:
       context: .
-      dockerfile: Dockerfile.gpu
+      dockerfile: Dockerfile
       args:
         USERNAME: ${USERNAME}
         UID: ${UID:-2000}
         GID: ${GID:-2000}
       secrets:
         - user_password        # 비밀번호는 빌드 인자가 아니라 비밀값으로 → 이미지 이력에 남지 않음
-    image: cfd-gpu
+    image: devbox              # cfd·dev 공용 이미지
     container_name: cfd
     hostname: cfd
     restart: unless-stopped
@@ -44,14 +44,14 @@ services:
   dev:
     build:
       context: .
-      dockerfile: Dockerfile.dev
+      dockerfile: Dockerfile
       args:
         USERNAME: ${USERNAME}
         UID: ${UID:-2000}
         GID: ${GID:-2000}
       secrets:
         - user_password        # 비밀번호는 빌드 인자가 아니라 비밀값으로 → 이미지 이력에 남지 않음
-    image: dev-fullstack
+    image: devbox
     container_name: dev-fullstack
     hostname: dev-fullstack
     restart: unless-stopped
